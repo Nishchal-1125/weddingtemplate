@@ -1,4 +1,5 @@
-import { getSession, markAsDownloaded } from '@/lib/sessions';
+import { getSession, markAsExported, addActivityLog } from '@/lib/sessionsDB';
+import { getClientIP } from '@/lib/logging';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(request: NextRequest) {
@@ -13,7 +14,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const session = getSession(sessionId);
+    const session = await getSession(sessionId);
 
     if (!session) {
       return NextResponse.json(
@@ -22,19 +23,43 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if already downloaded
-    if (session.templateInstance.hasDownloaded) {
+    // Check if payment was made
+    if (!session.templateInstance.isPaid) {
       return NextResponse.json(
         { 
-          error: 'This invitation has already been downloaded. Please contact us for permission to download again.',
-          requiresPermission: true 
+          error: 'Payment required to export this template',
+          requiresPayment: true 
         },
         { status: 403 }
       );
     }
 
-    // Mark as downloaded
-    markAsDownloaded(sessionId);
+    if (!session.templateInstance.canExport) {
+      const clientIP = getClientIP(request);
+      
+      await addActivityLog(
+        sessionId,
+        'export_attempted',
+        {
+          denied: true,
+          reason: 'Already exported',
+          templateId: session.templateInstance.templateId,
+        },
+        clientIP
+      );
+
+      return NextResponse.json(
+        { 
+          error: 'This invitation has already been exported. Please contact us at support@example.com or call us to request permission for additional exports.',
+          requiresPermission: true,
+          hasExported: true,
+          exportedAt: session.templateInstance.exportedAt,
+        },
+        { status: 403 }
+      );
+    }
+
+    await markAsExported(sessionId);
 
     // In a real application, you would generate the actual file here
     // For now, we'll return the data that would be used to generate the invitation
@@ -42,6 +67,7 @@ export async function POST(request: NextRequest) {
       success: true,
       message: 'Export successful! Download will start shortly.',
       data: session.templateInstance,
+      note: 'This is a one-time export. Contact us for additional exports.',
     });
   } catch (error) {
     console.error('Export error:', error);

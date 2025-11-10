@@ -1,4 +1,4 @@
-import { getSession, updateSession } from '@/lib/sessions';
+import { getSession, updateSession } from '@/lib/sessionsDB';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(request: NextRequest) {
@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const session = getSession(sessionId);
+    const session = await getSession(sessionId);
 
     if (!session) {
       return NextResponse.json(
@@ -22,13 +22,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Update the template instance with new wedding details
-    const updatedInstance = {
-      ...session.templateInstance,
-      weddingDetails,
-    };
-
-    const success = updateSession(sessionId, updatedInstance);
+    // Update wedding details
+    const success = await updateSession(sessionId, weddingDetails);
 
     if (!success) {
       return NextResponse.json(
