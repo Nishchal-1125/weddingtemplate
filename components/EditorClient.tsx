@@ -6,14 +6,18 @@ import { WeddingDetails } from '@/types';
 interface EditorClientProps {
   sessionId: string;
   initialData: WeddingDetails;
-  hasDownloaded: boolean;
+  hasExported: boolean;
+  canExport: boolean;
 }
 
-export default function EditorClient({ sessionId, initialData, hasDownloaded }: EditorClientProps) {
+export default function EditorClient({ sessionId, initialData, hasExported: initialHasExported, canExport: initialCanExport }: EditorClientProps) {
   const [weddingDetails, setWeddingDetails] = useState<WeddingDetails>(initialData);
   const [isSaving, setIsSaving] = useState(false);
   const [showCopied, setShowCopied] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [hasExported, setHasExported] = useState(initialHasExported);
+  const [canExport, setCanExport] = useState(initialCanExport);
+  const [showFullPreview, setShowFullPreview] = useState(false);
 
   const handleChange = (field: keyof WeddingDetails, value: string) => {
     setWeddingDetails(prev => ({ ...prev, [field]: value }));
@@ -48,6 +52,11 @@ export default function EditorClient({ sessionId, initialData, hasDownloaded }: 
   };
 
   const handleExport = async () => {
+    if (!canExport) {
+      alert('Export not allowed. You have already exported this invitation. Please contact us for additional exports.');
+      return;
+    }
+
     setIsExporting(true);
     try {
       const response = await fetch('/api/export', {
@@ -59,10 +68,15 @@ export default function EditorClient({ sessionId, initialData, hasDownloaded }: 
       const data = await response.json();
 
       if (response.ok) {
-        alert('Export successful! Your invitation is ready.');
-        window.location.reload(); // Refresh to show updated download status
+        alert('Export successful! Your invitation is ready.\n\nNote: This is a one-time export. Contact us for additional exports.');
+        setHasExported(true);
+        setCanExport(false);
       } else {
-        alert(data.error || 'Export failed');
+        if (data.requiresPermission) {
+          alert(`${data.error}\n\nExported at: ${new Date(data.exportedAt).toLocaleString()}`);
+        } else {
+          alert(data.error || 'Export failed');
+        }
       }
     } catch (error) {
       console.error('Export failed:', error);
@@ -80,6 +94,230 @@ export default function EditorClient({ sessionId, initialData, hasDownloaded }: 
 
     return () => clearTimeout(timer);
   }, [weddingDetails]);
+
+  // Full Preview Component (Seamless Design)
+  const FullPreviewComponent = () => (
+    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-pink-25 to-purple-50">
+      <div className="max-w-md mx-auto bg-gradient-to-br from-orange-100 via-pink-50 to-purple-100 min-h-screen relative">
+        <div className="p-6 space-y-6">
+          
+          {/* Religious Header */}
+          {weddingDetails.hindiShloka && (
+            <div className="text-center space-y-3 py-4">
+              <div className="w-16 h-16 mx-auto mb-3 rounded-full bg-white shadow-lg flex items-center justify-center">
+                <img src="/images/ganesh.svg" alt="Ganesh" className="w-12 h-12" />
+              </div>
+              <div className="text-base font-bold text-orange-800" style={{ color: weddingDetails.accentTextColor }}>
+                {weddingDetails.hindiShloka}
+              </div>
+              {weddingDetails.englishTranslation && (
+                <div className="text-sm text-gray-700 italic px-4">
+                  {weddingDetails.englishTranslation}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Wedding Invitation Message */}
+          <div className="text-center space-y-4">
+            <div className="text-sm uppercase tracking-wider text-gray-600 font-medium px-4">
+              {weddingDetails.message}
+            </div>
+            
+            {/* Couple Names with Family Info */}
+            <div className="space-y-6">
+              {/* Bride */}
+              <div className="bg-white/40 backdrop-blur-sm rounded-2xl p-4 shadow-lg">
+                <div className="text-3xl font-serif font-bold text-center" style={{ color: weddingDetails.textColor }}>
+                  {weddingDetails.brideTitle && `${weddingDetails.brideTitle} `}{weddingDetails.brideName}
+                </div>
+                {(weddingDetails.brideFatherName || weddingDetails.brideMotherName) && (
+                  <div className="text-sm text-gray-700 mt-2 text-center">
+                    Daughter of {weddingDetails.brideFatherName && `${weddingDetails.brideFatherName}`}
+                    {weddingDetails.brideFatherName && weddingDetails.brideMotherName && ' & '}
+                    {weddingDetails.brideMotherName && `${weddingDetails.brideMotherName}`}
+                  </div>
+                )}
+              </div>
+              
+              <div className="text-2xl font-light text-center" style={{ color: weddingDetails.accentTextColor }}>
+                &
+              </div>
+              
+              {/* Groom */}
+              <div className="bg-white/40 backdrop-blur-sm rounded-2xl p-4 shadow-lg">
+                <div className="text-3xl font-serif font-bold text-center" style={{ color: weddingDetails.textColor }}>
+                  {weddingDetails.groomTitle && `${weddingDetails.groomTitle} `}{weddingDetails.groomName}
+                </div>
+                {(weddingDetails.groomFatherName || weddingDetails.groomMotherName) && (
+                  <div className="text-sm text-gray-700 mt-2 text-center">
+                    Son of {weddingDetails.groomFatherName && `${weddingDetails.groomFatherName}`}
+                    {weddingDetails.groomFatherName && weddingDetails.groomMotherName && ' & '}
+                    {weddingDetails.groomMotherName && `${weddingDetails.groomMotherName}`}
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            {/* Decorative Element */}
+            <div className="text-3xl py-2" style={{ color: weddingDetails.accentTextColor }}>
+              ❈ ❋ ❈
+            </div>
+          </div>
+
+          {/* Main Wedding Details */}
+          <div className="bg-white/50 backdrop-blur-sm rounded-2xl p-6 text-center space-y-3 shadow-lg">
+            <div className="text-lg font-bold text-gray-800 uppercase tracking-wider">Wedding Ceremony</div>
+            <div className="text-xl font-medium">
+              {new Date(weddingDetails.weddingDate).toLocaleDateString('en-US', {
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric'
+              })}
+            </div>
+            <div className="text-base text-gray-700">{weddingDetails.weddingTime}</div>
+            
+            {/* Venue with Location Icon */}
+            <div className="space-y-2 pt-2">
+              <div className="font-semibold text-lg text-gray-800">{weddingDetails.weddingVenue}</div>
+              {weddingDetails.weddingAddress && (
+                <div className="text-sm text-gray-600">{weddingDetails.weddingAddress}</div>
+              )}
+              {weddingDetails.weddingLocationLink && (
+                <a 
+                  href={weddingDetails.weddingLocationLink} 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-800 bg-blue-50 px-3 py-1 rounded-full"
+                >
+                  📍 View Location
+                </a>
+              )}
+            </div>
+          </div>
+
+          {/* Events */}
+          {(weddingDetails.mehndiDate || weddingDetails.haldiDate || weddingDetails.cocktailDate || weddingDetails.receptionDate) && (
+            <div className="space-y-4">
+              <div className="text-center text-base font-bold text-gray-800 uppercase tracking-wider">
+                ✨ Ceremonies ✨
+              </div>
+              
+              <div className="grid grid-cols-1 gap-4">
+                {/* Mehndi */}
+                {weddingDetails.mehndiDate && (
+                  <div className="bg-gradient-to-r from-yellow-200 to-orange-200 rounded-2xl p-4 shadow-md">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <div className="font-bold text-orange-900 text-base">🌺 MEHNDI</div>
+                        <div className="text-orange-800 text-sm">{new Date(weddingDetails.mehndiDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+                        {weddingDetails.mehndiTime && <div className="text-orange-700 text-sm">{weddingDetails.mehndiTime}</div>}
+                        {weddingDetails.mehndiVenue && <div className="text-orange-800 font-medium text-sm">{weddingDetails.mehndiVenue}</div>}
+                      </div>
+                      {weddingDetails.mehndiLocationLink && (
+                        <a href={weddingDetails.mehndiLocationLink} target="_blank" rel="noopener noreferrer" className="text-orange-700 hover:text-orange-900 text-lg">
+                          📍
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Haldi */}
+                {weddingDetails.haldiDate && (
+                  <div className="bg-gradient-to-r from-yellow-300 to-yellow-400 rounded-2xl p-4 shadow-md">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <div className="font-bold text-yellow-900 text-base">🌻 HALDI</div>
+                        <div className="text-yellow-800 text-sm">{new Date(weddingDetails.haldiDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+                        {weddingDetails.haldiTime && <div className="text-yellow-700 text-sm">{weddingDetails.haldiTime}</div>}
+                        {weddingDetails.haldiVenue && <div className="text-yellow-800 font-medium text-sm">{weddingDetails.haldiVenue}</div>}
+                      </div>
+                      {weddingDetails.haldiLocationLink && (
+                        <a href={weddingDetails.haldiLocationLink} target="_blank" rel="noopener noreferrer" className="text-yellow-700 hover:text-yellow-900 text-lg">
+                          📍
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Cocktail */}
+                {weddingDetails.cocktailDate && (
+                  <div className="bg-gradient-to-r from-purple-200 to-pink-200 rounded-2xl p-4 shadow-md">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <div className="font-bold text-purple-900 text-base">🍸 COCKTAIL</div>
+                        <div className="text-purple-800 text-sm">{new Date(weddingDetails.cocktailDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+                        {weddingDetails.cocktailTime && <div className="text-purple-700 text-sm">{weddingDetails.cocktailTime}</div>}
+                        {weddingDetails.cocktailVenue && <div className="text-purple-800 font-medium text-sm">{weddingDetails.cocktailVenue}</div>}
+                      </div>
+                      {weddingDetails.cocktailLocationLink && (
+                        <a href={weddingDetails.cocktailLocationLink} target="_blank" rel="noopener noreferrer" className="text-purple-700 hover:text-purple-900 text-lg">
+                          📍
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Reception */}
+                {weddingDetails.receptionDate && (
+                  <div className="bg-gradient-to-r from-blue-200 to-indigo-200 rounded-2xl p-4 shadow-md">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <div className="font-bold text-blue-900 text-base">🎉 RECEPTION</div>
+                        <div className="text-blue-800 text-sm">{new Date(weddingDetails.receptionDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+                        {weddingDetails.receptionTime && <div className="text-blue-700 text-sm">{weddingDetails.receptionTime}</div>}
+                        {weddingDetails.receptionVenue && <div className="text-blue-800 font-medium text-sm">{weddingDetails.receptionVenue}</div>}
+                      </div>
+                      {weddingDetails.receptionLocationLink && (
+                        <a href={weddingDetails.receptionLocationLink} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:text-blue-900 text-lg">
+                          📍
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* RSVP Section */}
+          {(weddingDetails.rsvpPhone || weddingDetails.rsvpEmail) && (
+            <div className="bg-white/50 backdrop-blur-sm rounded-2xl p-4 text-center space-y-3 shadow-lg">
+              <div className="text-base font-bold text-gray-800 uppercase tracking-wider">
+                💌 Please RSVP 💌
+              </div>
+              {weddingDetails.rsvpPhone && (
+                <div className="text-sm text-gray-700">
+                  📞 {weddingDetails.rsvpPhone}
+                </div>
+              )}
+              {weddingDetails.rsvpEmail && (
+                <div className="text-sm text-gray-700">
+                  ✉️ {weddingDetails.rsvpEmail}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Footer Decoration */}
+          <div className="text-center pt-4 pb-8">
+            <div className="text-lg" style={{ color: weddingDetails.accentTextColor }}>
+              ❋ ❈ ❋ ❈ ❋
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
+
+  // Conditional rendering based on showFullPreview
+  if (showFullPreview) {
+    return <FullPreviewComponent />;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50">
@@ -101,11 +339,17 @@ export default function EditorClient({ sessionId, initialData, hasDownloaded }: 
                 {showCopied ? 'Copied!' : 'Copy Edit Link'}
               </button>
               <button
+                onClick={() => setShowFullPreview(!showFullPreview)}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
+              >
+                {showFullPreview ? '← Back to Editor' : '📱 Full Preview'}
+              </button>
+              <button
                 onClick={handleExport}
-                disabled={isExporting || hasDownloaded}
+                disabled={isExporting || !canExport}
                 className="px-6 py-2 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg font-medium hover:shadow-lg transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isExporting ? 'Exporting...' : hasDownloaded ? 'Already Downloaded (Contact for Re-download)' : 'Export Invitation'}
+                {isExporting ? 'Exporting...' : !canExport ? (hasExported ? 'Already Exported (Contact for Re-export)' : 'Export Not Available') : 'Export Invitation'}
               </button>
             </div>
           </div>
@@ -120,25 +364,116 @@ export default function EditorClient({ sessionId, initialData, hasDownloaded }: 
             <div className="bg-white rounded-xl shadow-lg p-6">
               <h2 className="text-xl font-bold text-gray-900 mb-6">Couple Details</h2>
               
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Bride's Name</label>
-                  <input
-                    type="text"
-                    value={weddingDetails.brideName}
-                    onChange={(e) => handleChange('brideName', e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                  />
+              <div className="space-y-6">
+                {/* Bride Section */}
+                <div className="bg-pink-50 rounded-lg p-4 space-y-4">
+                  <h3 className="text-lg font-semibold text-pink-800 flex items-center gap-2">
+                    👰 Bride Information
+                  </h3>
+                  
+                  <div className="grid grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Title</label>
+                      <select
+                        value={weddingDetails.brideTitle || ''}
+                        onChange={(e) => handleChange('brideTitle', e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      >
+                        <option value="">Select</option>
+                        <option value="Ms.">Ms.</option>
+                        <option value="Miss">Miss</option>
+                        <option value="Mrs.">Mrs.</option>
+                      </select>
+                    </div>
+                    <div className="col-span-3">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Bride's Name</label>
+                      <input
+                        type="text"
+                        value={weddingDetails.brideName}
+                        onChange={(e) => handleChange('brideName', e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Father's Name</label>
+                      <input
+                        type="text"
+                        value={weddingDetails.brideFatherName || ''}
+                        onChange={(e) => handleChange('brideFatherName', e.target.value)}
+                        placeholder="Mr. Father Name"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Mother's Name</label>
+                      <input
+                        type="text"
+                        value={weddingDetails.brideMotherName || ''}
+                        onChange={(e) => handleChange('brideMotherName', e.target.value)}
+                        placeholder="Mrs. Mother Name"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Groom's Name</label>
-                  <input
-                    type="text"
-                    value={weddingDetails.groomName}
-                    onChange={(e) => handleChange('groomName', e.target.value)}
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                  />
+                {/* Groom Section */}
+                <div className="bg-blue-50 rounded-lg p-4 space-y-4">
+                  <h3 className="text-lg font-semibold text-blue-800 flex items-center gap-2">
+                    🤵 Groom Information
+                  </h3>
+                  
+                  <div className="grid grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Title</label>
+                      <select
+                        value={weddingDetails.groomTitle || ''}
+                        onChange={(e) => handleChange('groomTitle', e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      >
+                        <option value="">Select</option>
+                        <option value="Mr.">Mr.</option>
+                        <option value="Dr.">Dr.</option>
+                        <option value="Er.">Er.</option>
+                        <option value="CA">CA</option>
+                      </select>
+                    </div>
+                    <div className="col-span-3">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Groom's Name</label>
+                      <input
+                        type="text"
+                        value={weddingDetails.groomName}
+                        onChange={(e) => handleChange('groomName', e.target.value)}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Father's Name</label>
+                      <input
+                        type="text"
+                        value={weddingDetails.groomFatherName || ''}
+                        onChange={(e) => handleChange('groomFatherName', e.target.value)}
+                        placeholder="Mr. Father Name"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Mother's Name</label>
+                      <input
+                        type="text"
+                        value={weddingDetails.groomMotherName || ''}
+                        onChange={(e) => handleChange('groomMotherName', e.target.value)}
+                        placeholder="Mrs. Mother Name"
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <div>
@@ -199,6 +534,18 @@ export default function EditorClient({ sessionId, initialData, hasDownloaded }: 
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   />
                 </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">📍 Google Maps Link</label>
+                  <input
+                    type="url"
+                    value={weddingDetails.weddingLocationLink || ''}
+                    onChange={(e) => handleChange('weddingLocationLink', e.target.value)}
+                    placeholder="https://maps.google.com/search/venue+name"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                  <p className="text-xs text-gray-500 mt-1">Copy Google Maps link for venue location</p>
+                </div>
               </div>
             </div>
 
@@ -235,6 +582,27 @@ export default function EditorClient({ sessionId, initialData, hasDownloaded }: 
                     type="text"
                     value={weddingDetails.mehndiVenue || ''}
                     onChange={(e) => handleChange('mehndiVenue', e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
+                  <input
+                    type="text"
+                    value={weddingDetails.mehndiAddress || ''}
+                    onChange={(e) => handleChange('mehndiAddress', e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">📍 Location Link</label>
+                  <input
+                    type="url"
+                    value={weddingDetails.mehndiLocationLink || ''}
+                    onChange={(e) => handleChange('mehndiLocationLink', e.target.value)}
+                    placeholder="https://maps.google.com/search/mehndi+venue"
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   />
                 </div>
@@ -277,6 +645,27 @@ export default function EditorClient({ sessionId, initialData, hasDownloaded }: 
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   />
                 </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
+                  <input
+                    type="text"
+                    value={weddingDetails.haldiAddress || ''}
+                    onChange={(e) => handleChange('haldiAddress', e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">📍 Location Link</label>
+                  <input
+                    type="url"
+                    value={weddingDetails.haldiLocationLink || ''}
+                    onChange={(e) => handleChange('haldiLocationLink', e.target.value)}
+                    placeholder="https://maps.google.com/search/haldi+venue"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
               </div>
             </div>
 
@@ -316,6 +705,27 @@ export default function EditorClient({ sessionId, initialData, hasDownloaded }: 
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   />
                 </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
+                  <input
+                    type="text"
+                    value={weddingDetails.cocktailAddress || ''}
+                    onChange={(e) => handleChange('cocktailAddress', e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">📍 Location Link</label>
+                  <input
+                    type="url"
+                    value={weddingDetails.cocktailLocationLink || ''}
+                    onChange={(e) => handleChange('cocktailLocationLink', e.target.value)}
+                    placeholder="https://maps.google.com/search/cocktail+venue"
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
               </div>
             </div>
 
@@ -352,6 +762,27 @@ export default function EditorClient({ sessionId, initialData, hasDownloaded }: 
                     type="text"
                     value={weddingDetails.receptionVenue || ''}
                     onChange={(e) => handleChange('receptionVenue', e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
+                  <input
+                    type="text"
+                    value={weddingDetails.receptionAddress || ''}
+                    onChange={(e) => handleChange('receptionAddress', e.target.value)}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">📍 Location Link</label>
+                  <input
+                    type="url"
+                    value={weddingDetails.receptionLocationLink || ''}
+                    onChange={(e) => handleChange('receptionLocationLink', e.target.value)}
+                    placeholder="https://maps.google.com/search/reception+venue"
                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   />
                 </div>
@@ -429,85 +860,265 @@ export default function EditorClient({ sessionId, initialData, hasDownloaded }: 
                 </div>
               </div>
             </div>
+
+            {/* Religious Content */}
+            <div className="bg-white rounded-xl shadow-lg p-6">
+              <h2 className="text-xl font-bold text-gray-900 mb-6">🕉️ Religious Content</h2>
+              
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Hindi Shloka / Verse</label>
+                  <textarea
+                    value={weddingDetails.hindiShloka || ''}
+                    onChange={(e) => handleChange('hindiShloka', e.target.value)}
+                    placeholder="गणपति बप्पा मोरया। श्री गणेशाय नमः।"
+                    rows={3}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">English Translation</label>
+                  <textarea
+                    value={weddingDetails.englishTranslation || ''}
+                    onChange={(e) => handleChange('englishTranslation', e.target.value)}
+                    placeholder="Lord Ganesha, remover of obstacles, we invoke your blessings."
+                    rows={2}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none"
+                  />
+                </div>
+
+                <div className="bg-orange-50 border border-orange-200 rounded-lg p-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center">
+                      <img src="/images/ganesh.svg" alt="Ganesh" className="w-8 h-8" />
+                    </div>
+                    <div className="text-sm text-orange-800">
+                      <div className="font-medium">🕉️ Ganesh Image</div>
+                      <div className="text-xs">Static religious image (automatically included)</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Live Preview - Sticky */}
+          {/* Enhanced Live Preview */}
           <div className="lg:sticky lg:top-24 h-fit">
             <div className="bg-white rounded-xl shadow-lg p-6">
-              <h2 className="text-xl font-bold text-gray-900 mb-4">Live Preview</h2>
+              <h2 className="text-xl font-bold text-gray-900 mb-4">📱 Live Preview</h2>
               
-              <div className="rounded-xl shadow-xl overflow-hidden aspect-[3/4] bg-gradient-to-br from-teal-400 to-teal-600">
-                <div className="h-full flex items-center justify-center p-6 overflow-y-auto">
-                  <div className="text-center space-y-4 text-white w-full">
-                    <div className="text-xs uppercase tracking-wider opacity-90">
+              <div className="rounded-xl shadow-xl overflow-hidden aspect-[9/16] min-h-[700px] bg-gradient-to-br from-orange-100 via-pink-50 to-purple-100 relative">
+                <div className="h-full overflow-y-auto scrollbar-hidden p-4 space-y-6" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+                  
+                  {/* Religious Header */}
+                  {weddingDetails.hindiShloka && (
+                    <div className="text-center space-y-2 bg-white/20 backdrop-blur-sm rounded-lg p-3">
+                      <div className="w-12 h-12 mx-auto mb-2 rounded-full overflow-hidden bg-white flex items-center justify-center">
+                        <img src="/images/ganesh.svg" alt="Ganesh" className="w-8 h-8" />
+                      </div>
+                      <div className="text-sm font-bold text-orange-800" style={{ color: weddingDetails.accentTextColor }}>
+                        {weddingDetails.hindiShloka}
+                      </div>
+                      {weddingDetails.englishTranslation && (
+                        <div className="text-xs text-gray-700 italic">
+                          {weddingDetails.englishTranslation}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Wedding Invitation Message */}
+                  <div className="text-center space-y-3">
+                    <div className="text-xs uppercase tracking-wider text-gray-600 font-medium">
                       {weddingDetails.message}
                     </div>
                     
-                    <div className="text-3xl font-serif" style={{ color: weddingDetails.textColor }}>
-                      {weddingDetails.brideName}
+                    {/* Couple Names with Family Info */}
+                    <div className="space-y-4">
+                      {/* Bride */}
+                      <div className="bg-white/30 backdrop-blur-sm rounded-lg p-3">
+                        <div className="text-2xl font-serif font-bold" style={{ color: weddingDetails.textColor }}>
+                          {weddingDetails.brideTitle && `${weddingDetails.brideTitle} `}{weddingDetails.brideName}
+                        </div>
+                        {(weddingDetails.brideFatherName || weddingDetails.brideMotherName) && (
+                          <div className="text-xs text-gray-700 mt-1">
+                            Daughter of {weddingDetails.brideFatherName && `${weddingDetails.brideFatherName}`}
+                            {weddingDetails.brideFatherName && weddingDetails.brideMotherName && ' & '}
+                            {weddingDetails.brideMotherName && `${weddingDetails.brideMotherName}`}
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div className="text-lg font-light" style={{ color: weddingDetails.accentTextColor }}>
+                        &
+                      </div>
+                      
+                      {/* Groom */}
+                      <div className="bg-white/30 backdrop-blur-sm rounded-lg p-3">
+                        <div className="text-2xl font-serif font-bold" style={{ color: weddingDetails.textColor }}>
+                          {weddingDetails.groomTitle && `${weddingDetails.groomTitle} `}{weddingDetails.groomName}
+                        </div>
+                        {(weddingDetails.groomFatherName || weddingDetails.groomMotherName) && (
+                          <div className="text-xs text-gray-700 mt-1">
+                            Son of {weddingDetails.groomFatherName && `${weddingDetails.groomFatherName}`}
+                            {weddingDetails.groomFatherName && weddingDetails.groomMotherName && ' & '}
+                            {weddingDetails.groomMotherName && `${weddingDetails.groomMotherName}`}
+                          </div>
+                        )}
+                      </div>
                     </div>
                     
-                    <div className="text-xl" style={{ color: weddingDetails.accentTextColor }}>
-                      &
+                    {/* Decorative Element */}
+                    <div className="text-2xl" style={{ color: weddingDetails.accentTextColor }}>
+                      ❈ ❋ ❈
                     </div>
-                    
-                    <div className="text-3xl font-serif" style={{ color: weddingDetails.textColor }}>
-                      {weddingDetails.groomName}
-                    </div>
-                    
-                    <div className="text-2xl my-3" style={{ color: weddingDetails.accentTextColor }}>
-                      ❈
-                    </div>
-                    
-                    <div className="text-base">
+                  </div>
+
+                  {/* Main Wedding Details */}
+                  <div className="bg-white/30 backdrop-blur-sm rounded-lg p-4 text-center space-y-2">
+                    <div className="text-sm font-bold text-gray-800">WEDDING CEREMONY</div>
+                    <div className="text-base font-medium">
                       {new Date(weddingDetails.weddingDate).toLocaleDateString('en-US', {
                         month: 'long',
                         day: 'numeric',
                         year: 'numeric'
                       })}
                     </div>
+                    <div className="text-sm text-gray-700">{weddingDetails.weddingTime}</div>
                     
-                    <div className="text-sm opacity-90">{weddingDetails.weddingTime}</div>
-                    
-                    <div className="text-sm pt-2">
-                      <div className="font-semibold">{weddingDetails.weddingVenue}</div>
-                    </div>
-
-                    {/* Events */}
-                    <div className="mt-6 grid grid-cols-2 gap-2 text-xs">
-                      {weddingDetails.mehndiDate && (
-                        <div className="bg-amber-100 text-amber-900 p-2 rounded">
-                          <div className="font-semibold">MEHNDI</div>
-                          <div className="text-xs">{new Date(weddingDetails.mehndiDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
-                        </div>
+                    {/* Venue with Location Icon */}
+                    <div className="space-y-1">
+                      <div className="font-semibold text-gray-800">{weddingDetails.weddingVenue}</div>
+                      {weddingDetails.weddingAddress && (
+                        <div className="text-xs text-gray-600">{weddingDetails.weddingAddress}</div>
                       )}
-                      {weddingDetails.haldiDate && (
-                        <div className="bg-amber-100 text-amber-900 p-2 rounded">
-                          <div className="font-semibold">HALDI</div>
-                          <div className="text-xs">{new Date(weddingDetails.haldiDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
-                        </div>
-                      )}
-                      {weddingDetails.cocktailDate && (
-                        <div className="bg-amber-100 text-amber-900 p-2 rounded">
-                          <div className="font-semibold">COCKTAIL</div>
-                          <div className="text-xs">{new Date(weddingDetails.cocktailDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
-                        </div>
-                      )}
-                      {weddingDetails.receptionDate && (
-                        <div className="bg-amber-100 text-amber-900 p-2 rounded">
-                          <div className="font-semibold">RECEPTION</div>
-                          <div className="text-xs">{new Date(weddingDetails.receptionDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
-                        </div>
+                      {weddingDetails.weddingLocationLink && (
+                        <a 
+                          href={weddingDetails.weddingLocationLink} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 mt-1"
+                        >
+                          📍 View Location
+                        </a>
                       )}
                     </div>
-
-                    {/* RSVP */}
-                    {weddingDetails.rsvpPhone && (
-                      <div className="text-xs pt-4 opacity-90">
-                        RSVP: {weddingDetails.rsvpPhone}
-                      </div>
-                    )}
                   </div>
+
+                  {/* Events Grid */}
+                  {(weddingDetails.mehndiDate || weddingDetails.haldiDate || weddingDetails.cocktailDate || weddingDetails.receptionDate) && (
+                    <div className="space-y-3">
+                      <div className="text-center text-sm font-bold text-gray-800 uppercase tracking-wider">
+                        ✨ Ceremonies ✨
+                      </div>
+                      
+                      <div className="grid grid-cols-1 gap-3">
+                        {/* Mehndi */}
+                        {weddingDetails.mehndiDate && (
+                          <div className="bg-gradient-to-r from-yellow-200 to-orange-200 rounded-lg p-3 text-xs">
+                            <div className="flex justify-between items-center">
+                              <div>
+                                <div className="font-bold text-orange-900">🌺 MEHNDI</div>
+                                <div className="text-orange-800">{new Date(weddingDetails.mehndiDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+                                {weddingDetails.mehndiTime && <div className="text-orange-700">{weddingDetails.mehndiTime}</div>}
+                                {weddingDetails.mehndiVenue && <div className="text-orange-800 font-medium">{weddingDetails.mehndiVenue}</div>}
+                              </div>
+                              {weddingDetails.mehndiLocationLink && (
+                                <a href={weddingDetails.mehndiLocationLink} target="_blank" rel="noopener noreferrer" className="text-orange-700 hover:text-orange-900">
+                                  📍
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Haldi */}
+                        {weddingDetails.haldiDate && (
+                          <div className="bg-gradient-to-r from-yellow-300 to-yellow-400 rounded-lg p-3 text-xs">
+                            <div className="flex justify-between items-center">
+                              <div>
+                                <div className="font-bold text-yellow-900">🌻 HALDI</div>
+                                <div className="text-yellow-800">{new Date(weddingDetails.haldiDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+                                {weddingDetails.haldiTime && <div className="text-yellow-700">{weddingDetails.haldiTime}</div>}
+                                {weddingDetails.haldiVenue && <div className="text-yellow-800 font-medium">{weddingDetails.haldiVenue}</div>}
+                              </div>
+                              {weddingDetails.haldiLocationLink && (
+                                <a href={weddingDetails.haldiLocationLink} target="_blank" rel="noopener noreferrer" className="text-yellow-700 hover:text-yellow-900">
+                                  📍
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Cocktail */}
+                        {weddingDetails.cocktailDate && (
+                          <div className="bg-gradient-to-r from-purple-200 to-pink-200 rounded-lg p-3 text-xs">
+                            <div className="flex justify-between items-center">
+                              <div>
+                                <div className="font-bold text-purple-900">🍸 COCKTAIL</div>
+                                <div className="text-purple-800">{new Date(weddingDetails.cocktailDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+                                {weddingDetails.cocktailTime && <div className="text-purple-700">{weddingDetails.cocktailTime}</div>}
+                                {weddingDetails.cocktailVenue && <div className="text-purple-800 font-medium">{weddingDetails.cocktailVenue}</div>}
+                              </div>
+                              {weddingDetails.cocktailLocationLink && (
+                                <a href={weddingDetails.cocktailLocationLink} target="_blank" rel="noopener noreferrer" className="text-purple-700 hover:text-purple-900">
+                                  📍
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Reception */}
+                        {weddingDetails.receptionDate && (
+                          <div className="bg-gradient-to-r from-blue-200 to-indigo-200 rounded-lg p-3 text-xs">
+                            <div className="flex justify-between items-center">
+                              <div>
+                                <div className="font-bold text-blue-900">🎉 RECEPTION</div>
+                                <div className="text-blue-800">{new Date(weddingDetails.receptionDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+                                {weddingDetails.receptionTime && <div className="text-blue-700">{weddingDetails.receptionTime}</div>}
+                                {weddingDetails.receptionVenue && <div className="text-blue-800 font-medium">{weddingDetails.receptionVenue}</div>}
+                              </div>
+                              {weddingDetails.receptionLocationLink && (
+                                <a href={weddingDetails.receptionLocationLink} target="_blank" rel="noopener noreferrer" className="text-blue-700 hover:text-blue-900">
+                                  📍
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* RSVP Section */}
+                  {(weddingDetails.rsvpPhone || weddingDetails.rsvpEmail) && (
+                    <div className="bg-white/40 backdrop-blur-sm rounded-lg p-4 text-center space-y-2">
+                      <div className="text-sm font-bold text-gray-800 uppercase tracking-wider">
+                        💌 Please RSVP 💌
+                      </div>
+                      {weddingDetails.rsvpPhone && (
+                        <div className="text-xs text-gray-700">
+                          📞 {weddingDetails.rsvpPhone}
+                        </div>
+                      )}
+                      {weddingDetails.rsvpEmail && (
+                        <div className="text-xs text-gray-700">
+                          ✉️ {weddingDetails.rsvpEmail}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Footer Decoration */}
+                  <div className="text-center">
+                    <div className="text-sm" style={{ color: weddingDetails.accentTextColor }}>
+                      ❋ ❈ ❋ ❈ ❋
+                    </div>
+                  </div>
+
                 </div>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import { getTemplateById } from '@/lib/templates';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import TemplatePageClient from '@/components/TemplatePageClient';
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -13,6 +14,9 @@ export default async function TemplatePage({ params }: PageProps) {
   if (!template) {
     notFound();
   }
+
+//boolean for testing template without payment 
+  const BYPASS_PAYMENT_FOR_TESTING = true; // Set to true for testing
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50">
@@ -89,50 +93,7 @@ export default async function TemplatePage({ params }: PageProps) {
               <p className="text-lg text-gray-600">{template.description}</p>
             </div>
 
-            {/* Features */}
-            <div className="bg-white rounded-xl p-6 shadow-lg">
-              <h3 className="font-semibold text-gray-900 mb-4">Editable Fields</h3>
-              <ul className="space-y-3">
-                <li className="flex items-start gap-3">
-                  <svg className="w-5 h-5 text-green-600 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                  </svg>
-                  <span className="text-gray-700">Couple names, dates & venues</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <svg className="w-5 h-5 text-green-600 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                  </svg>
-                  <span className="text-gray-700">Multiple events (Mehndi, Haldi, Cocktail, Reception)</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <svg className="w-5 h-5 text-green-600 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                  </svg>
-                  <span className="text-gray-700">Custom message & RSVP details</span>
-                </li>
-                <li className="flex items-start gap-3">
-                  <svg className="w-5 h-5 text-green-600 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                  </svg>
-                  <span className="text-gray-700">Text color customization</span>
-                </li>
-              </ul>
-            </div>
-
-            {/* CTA Button - Links to API route that generates session */}
-            <form action={`/api/generate-link`} method="POST" className="space-y-4">
-              <input type="hidden" name="templateId" value={template.id} />
-              <button 
-                type="submit"
-                className="w-full py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-semibold text-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]"
-              >
-                Use This Template (Free)
-              </button>
-              <p className="text-sm text-gray-500 text-center">
-                Get instant access to edit and customize this template
-              </p>
-            </form>
+            <TemplatePageClient template={template} bypassPayment={BYPASS_PAYMENT_FOR_TESTING} />
           </div>
         </div>
       </div>
