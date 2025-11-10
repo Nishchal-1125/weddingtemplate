@@ -1,4 +1,5 @@
-import { TemplateInstance, EditSession, WeddingDetails } from '@/types';
+import { TemplateInstance, EditSession, WeddingDetails, PaymentTransaction } from '@/types';
+import { addActivityLog } from '@/lib/logging';
 
 // In-memory storage (for production, use database)
 const sessions = new Map<string, EditSession>();
@@ -40,24 +41,46 @@ const getDefaultWeddingDetails = (): WeddingDetails => ({
   accentTextColor: '#D4AF37',
 });
 
-export function createEditSession(templateId: string): EditSession {
+export function createEditSessionWithPayment(
+  templateId: string,
+  paymentTransaction: PaymentTransaction
+): EditSession {
   const sessionId = generateSessionId();
+  const now = new Date().toISOString();
   
   const templateInstance: TemplateInstance = {
     id: `instance-${Date.now()}`,
     templateId,
     weddingDetails: getDefaultWeddingDetails(),
-    hasDownloaded: false,
-    createdAt: new Date().toISOString(),
+    
+    isPaid: true,
+    paymentTransaction,
+    
+    canExport: true,
+    hasExported: false,
+    
+    createdAt: now,
+    lastModified: now,
   };
 
   const session: EditSession = {
     sessionId,
     templateInstance,
+    activityLogs: [],
   };
 
   sessions.set(sessionId, session);
+  
+  addActivityLog(sessionId, 'session_created', {
+    templateId,
+    paymentIntentId: paymentTransaction.paymentIntentId,
+  });
+
   return session;
+}
+
+export function createEditSession(templateId: string): EditSession {
+  throw new Error('Direct session creation is deprecated. Payment is required.');
 }
 
 export function getSession(sessionId: string): EditSession | undefined {
@@ -68,16 +91,48 @@ export function updateSession(sessionId: string, templateInstance: TemplateInsta
   const session = sessions.get(sessionId);
   if (!session) return false;
 
+  templateInstance.lastModified = new Date().toISOString();
   session.templateInstance = templateInstance;
   sessions.set(sessionId, session);
+  
+  addActivityLog(sessionId, 'template_edited', {
+    templateId: templateInstance.templateId,
+  });
+  
   return true;
 }
 
-export function markAsDownloaded(sessionId: string): boolean {
+export function markAsExported(sessionId: string): boolean {
   const session = sessions.get(sessionId);
   if (!session) return false;
 
-  session.templateInstance.hasDownloaded = true;
+  session.templateInstance.hasExported = true;
+  session.templateInstance.canExport = false; // Disable further exports
+  session.templateInstance.exportedAt = new Date().toISOString();
   sessions.set(sessionId, session);
+  
+  addActivityLog(sessionId, 'export_completed', {
+    templateId: session.templateInstance.templateId,
+  });
+  
   return true;
+}
+
+export function resetExportPermission(sessionId: string): boolean {
+  const session = sessions.get(sessionId);
+  if (!session) return false;
+
+  session.templateInstance.canExport = true;
+  sessions.set(sessionId, session);
+  
+  addActivityLog(sessionId, 'export_permission_reset', {
+    templateId: session.templateInstance.templateId,
+    note: 'Manual reset by admin/backend',
+  });
+  
+  return true;
+}
+
+export function getAllSessions(): Map<string, EditSession> {
+  return sessions;
 }
