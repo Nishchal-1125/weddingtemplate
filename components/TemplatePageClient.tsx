@@ -1,7 +1,8 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import StripePaymentForm from '@/components/StripePaymentForm';
 import { Template } from '@/types';
 
@@ -15,8 +16,26 @@ export default function TemplatePageClient({ template, bypassPayment = false }: 
   const [showPreview, setShowPreview] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
-  const [isCreatingSession, setIsCreatingSession] = useState(false); // Prevent duplicate requests
+  const [isCreatingSession, setIsCreatingSession] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const router = useRouter();
+
+  // Check authentication status
+  useEffect(() => {
+    checkAuthentication();
+  }, []);
+
+  const checkAuthentication = async () => {
+    try {
+      const response = await fetch('/api/user/templates');
+      setIsAuthenticated(response.status !== 401);
+    } catch (error) {
+      setIsAuthenticated(false);
+    } finally {
+      setIsCheckingAuth(false);
+    }
+  };
 
   const handlePaymentSuccess = (sessionId: string, editUrl: string) => {
     setSuccess(true);
@@ -28,6 +47,39 @@ export default function TemplatePageClient({ template, bypassPayment = false }: 
   const handlePaymentError = (errorMessage: string) => {
     setError(errorMessage);
     setTimeout(() => setError(''), 5000);
+  };
+
+  const handlePurchase = async () => {
+    if (!isAuthenticated) {
+      router.push('/login');
+      return;
+    }
+
+    setIsCreatingSession(true);
+    setError('');
+
+    try {
+      const response = await fetch('/api/user/purchase', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ templateId: template.id }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        setShowPayment(true);
+      } else {
+        setError(data.error || 'Failed to initiate purchase');
+      }
+    } catch (error) {
+      console.error('Purchase initiation error:', error);
+      setError('Something went wrong. Please try again.');
+    } finally {
+      setIsCreatingSession(false);
+    }
   };
 
   // Preview Component
@@ -372,12 +424,26 @@ export default function TemplatePageClient({ template, bypassPayment = false }: 
                 >
                   👀 Full Preview
                 </button>
-                <button
-                  onClick={() => setShowPayment(true)}
-                  className="flex-1 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-semibold text-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02]"
-                >
-                  💳 Buy & Edit
-                </button>
+                {isCheckingAuth ? (
+                  <div className="flex-1 py-4 bg-gray-400 text-white rounded-xl font-semibold text-lg text-center">
+                    Loading...
+                  </div>
+                ) : isAuthenticated ? (
+                  <button
+                    onClick={handlePurchase}
+                    disabled={isCreatingSession}
+                    className="flex-1 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-semibold text-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isCreatingSession ? '⏳ Processing...' : '💳 Buy Now $10.99'}
+                  </button>
+                ) : (
+                  <Link
+                    href="/login"
+                    className="flex-1 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-semibold text-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] text-center"
+                  >
+                    🔐 Login to Buy
+                  </Link>
+                )}
               </div>
               
               <p className="text-xs text-center text-gray-500">

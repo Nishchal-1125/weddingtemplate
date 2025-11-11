@@ -15,8 +15,8 @@ export default async function TemplatePage({ params }: PageProps) {
     notFound();
   }
 
-//boolean for testing template without payment 
-  const BYPASS_PAYMENT_FOR_TESTING = true; // Set to true for testing
+  //boolean for testing template without payment 
+  const BYPASS_PAYMENT_FOR_TESTING = false; // Now requires login and payment
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50">
